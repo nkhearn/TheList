@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">ReceiptLedger</string>
+    <string name="nav_shopping_list">List</string>
+    <string name="nav_receipts">Receipts</string>
+    <string name="nav_products">Products</string>
+    <string name="action_scan_receipt">Scan Receipt</string>
+    <string name="action_import_photo">Choose Photo</string>
+    <string name="action_add_from_products">Add From Products</string>
+    <string name="action_save_receipt">Save Receipt</string>
+    <string name="action_clear_checked">Clear Checked</string>
+    <string name="action_clear_all">Clear List</string>
+    <string name="label_estimated_total">Estimated Trip Total</string>
+    <string name="label_remaining_total">Remaining</string>
+    <string name="label_checked_total">In Cart</string>
+    <string name="label_store_name">Store Name</string>
+    <string name="label_purchase_date">Purchase Date</string>
+    <string name="label_receipt_total">Receipt Total</string>
+    <string name="label_friendly_name">Friendly Name</string>
+    <string name="label_raw_receipt_text">Receipt Text</string>
+    <string name="label_price">Price</string>
+    <string name="badge_auto_matched">Auto-matched</string>
+    <string name="camera_permission_title">Camera Access Needed</string>
+    <string name="camera_permission_rationale">Camera permission lets you snap paper receipts directly for on-device ML Kit text extraction. You can also import an existing receipt photo without camera permission.</string>
+    <string name="action_grant_camera">Enable Camera</string>
+    <string name="empty_list_title">Your Shopping List Is Empty</string>
+    <string name="empty_list_subtitle">Scan a receipt first to learn products and latest prices, then build your list here with automatic totals.</string>
+    <string name="empty_receipts_title">No Receipts Scanned Yet</string>
+    <string name="empty_receipts_subtitle">Tap Scan Receipt to photograph or pick a receipt photo. ML Kit extracts every item, price, date, and total privately on your device.</string>
+    <string name="empty_products_title">No Learned Products Yet</string>
+    <string name="empty_products_subtitle">Products from your scanned receipts will appear here with their most recent prices and friendly names.</string>
+</resources>

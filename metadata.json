@@ -1,0 +1,6 @@
+{
+  "name": "ReceiptLedger",
+  "description": "Private on-device receipt scanner powered by ML Kit that extracts items and prices, remembers per-store friendly names, and totals your shopping list automatically.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
