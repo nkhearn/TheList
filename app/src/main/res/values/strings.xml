@@ -18,14 +18,15 @@
     <string name="label_friendly_name">Friendly Name</string>
     <string name="label_raw_receipt_text">Receipt Text</string>
     <string name="label_price">Price</string>
-    <string name="badge_auto_matched">Auto-matched</string>
+    <string name="badge_auto_matched">Remembered</string>
+    <string name="badge_nano_inferred">Nano suggested</string>
     <string name="camera_permission_title">Camera Access Needed</string>
-    <string name="camera_permission_rationale">Camera permission lets you snap paper receipts directly for on-device ML Kit text extraction. You can also import an existing receipt photo without camera permission.</string>
+    <string name="camera_permission_rationale">Camera permission lets you snap paper receipts directly for on-device Gemini Nano &amp; OCR extraction. You can also import an existing receipt photo without camera permission.</string>
     <string name="action_grant_camera">Enable Camera</string>
     <string name="empty_list_title">Your Shopping List Is Empty</string>
     <string name="empty_list_subtitle">Scan a receipt first to learn products and latest prices, then build your list here with automatic totals.</string>
     <string name="empty_receipts_title">No Receipts Scanned Yet</string>
-    <string name="empty_receipts_subtitle">Tap Scan Receipt to photograph or pick a receipt photo. ML Kit extracts every item, price, date, and total privately on your device.</string>
+    <string name="empty_receipts_subtitle">Tap Scan Receipt to photograph or pick a receipt photo. On-device AI extracts every item, price, friendly name, date, and total privately on your phone.</string>
     <string name="empty_products_title">No Learned Products Yet</string>
     <string name="empty_products_subtitle">Products from your scanned receipts will appear here with their most recent prices and friendly names.</string>
 </resources>

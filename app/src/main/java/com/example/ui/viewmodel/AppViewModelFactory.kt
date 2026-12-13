@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.data.local.AppDatabase
 import com.example.data.repository.ReceiptRepository
-import com.example.ocr.MlKitReceiptScanner
+import com.example.ocr.GeminiNanoReceiptExtractor
 
 class AppViewModelFactory(context: Context) : ViewModelProvider.Factory {
     private val appContext = context.applicationContext
@@ -13,7 +13,7 @@ class AppViewModelFactory(context: Context) : ViewModelProvider.Factory {
         ReceiptRepository(AppDatabase.getInstance(appContext).receiptDao())
     }
     private val scanner by lazy {
-        MlKitReceiptScanner(appContext)
+        GeminiNanoReceiptExtractor(appContext)
     }
 
     @Suppress("UNCHECKED_CAST")

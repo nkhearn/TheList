@@ -1,10 +1,10 @@
 # ReceiptLedger
 
-> **Private, offline-first Android receipt scanner & smart shopping list powered by on-device ML Kit Text Recognition.**
+> **Private, offline-first Android receipt scanner & smart shopping list powered by on-device Gemini Nano & skew-corrected OCR.**
 
-![Android](https://img.shields.io/badge/Platform-Android%20(minSdk%2024%20%7C%20targetSdk%2036)-34E89E?style=flat-square&logo=android&logoColor=032114)
+![Android](https://img.shields.io/badge/Platform-Android%20(minSdk%2026%20%7C%20targetSdk%2036)-34E89E?style=flat-square&logo=android&logoColor=032114)
 ![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20%2B%20M3-1B212B?style=flat-square&logo=jetpackcompose&logoColor=34E89E)
-![ML Kit](https://img.shields.io/badge/On--Device%20AI-ML%20Kit%20OCR-1B212B?style=flat-square&logo=google&logoColor=FFC857)
+![Gemini Nano](https://img.shields.io/badge/On--Device%20AI-Gemini%20Nano%20%2B%20ML%20Kit%20OCR-1B212B?style=flat-square&logo=google&logoColor=FFC857)
 ![Room](https://img.shields.io/badge/Storage-Room%20SQLite%20(100%25%20Offline)-1B212B?style=flat-square)
 
 ---
@@ -19,17 +19,16 @@ Snap a photo of a receipt (or pick an image from your gallery), let on-device ML
 
 ## Key Features
 
-- **On-Device ML Kit Receipt Extraction**
-  - Uses the bundled `com.google.mlkit:text-recognition` model so OCR works instantaneously offline.
-  - Clusters detected text lines by vertical bounding-box coordinates (`centerY` row grouping) to accurately reunite left-column item descriptions with right-column prices across two-column thermal layouts.
-  - Extracts **Store Name**, **Purchase Date**, **Line Items & Prices**, and **Total Amount**, filtering out tax/subtotal/payment lines automatically.
+- **On-Device Gemini Nano Vision + Improved OCR Fallback**
+  - Uses **Gemini Nano** via ML Kit GenAI Prompt API (`com.google.mlkit:genai-prompt`) with multimodal `ImagePart` prompts when supported on the device—reading two-column receipts accurately, distinguishing `£` / `$` / `€` from digits, and **pre-filling inferred friendly product names**.
+  - On devices where Gemini Nano (`AICore`) is unavailable, automatically falls back to an upgraded **on-device ML Kit OCR** engine featuring angle-based Y-coordinate de-skewing, non-overlapping column pairing, total-guided `£`-as-`2` price correction, and local grocery abbreviation expansion.
 - **Per-Store Friendly Name Memory**
-  - Receipt abbreviations like `ORG BNN 4011` or `HVY WHP CRM 16OZ` can be renamed to friendly names (`Organic Bananas`, `Heavy Whipping Cream`).
-  - Aliases are saved per normalized store name (`(normalizedStoreName, normalizedRawText) -> friendlyName`) and **automatically pre-filled** (`Auto-matched`) the next time you scan a receipt from that store.
-- **Active Shopping List with Live Top Total**
-  - Build a single active shopping list by picking products learned from previous receipts.
-  - A pinned **Estimated Trip Total** card at the top automatically calculates the full trip cost, remaining cost, and in-cart total in real time using the **most recent price** recorded for each product across your receipt history.
-  - Supports quantity adjustments (`+` / `-`), one-tap check-off, clearing checked items, and resetting the list.
+  - Receipt abbreviations like `ORG BNN 4011` or `HVY WHP CRM 16OZ` are pre-filled by AI and can be customized at any time.
+  - Saved mappings are scoped per normalized store name (`(normalizedStoreName, normalizedRawText) -> friendlyName`) and **automatically prioritized** (`Remembered`) on future scans from the same merchant.
+- **Active Shopping List with Live Top Total & Locale Currency**
+  - Build a single active shopping list using compact single-line product rows from your receipt history.
+  - Currency symbols and formatting automatically adapt to your **system locale** (`£`, `$`, `€`, etc.).
+  - A pinned **Estimated Trip Total** card at the top calculates full trip cost, remaining cost, and in-cart total in real time using the **most recent price** recorded for each product.
 - **Receipt History & Product Price Book**
   - Browse saved receipts chronologically, inspect raw OCR text alongside friendly names, edit any metadata or line item, and view every learned product with its latest price, store, and purchase count.
 - **High-Contrast Dark Theme**
@@ -76,7 +75,7 @@ Snap a photo of a receipt (or pick an image from your gallery), let on-device ML
 | **Language** | Kotlin |
 | **UI & Navigation** | Jetpack Compose, Material Design 3, Type-Safe Navigation Compose (`kotlinx.serialization`) |
 | **Camera & Media** | CameraX (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`), Android Photo Picker (`PickVisualMedia`) |
-| **On-Device AI** | Google ML Kit Text Recognition (`com.google.mlkit:text-recognition:16.0.1`, bundled offline model) |
+| **On-Device AI** | Gemini Nano via ML Kit GenAI Prompt API (`genai-prompt:1.0.0-beta5`) + bundled ML Kit Text Recognition (`16.0.1`) fallback |
 | **Local Persistence** | Room SQLite (`room-runtime`, `room-ktx`, KSP compiler) |
 | **Async & State** | Kotlin Coroutines & `StateFlow` / `collectAsStateWithLifecycle` |
 | **Typography** | Bundled local Google Fonts (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`) |
@@ -108,7 +107,7 @@ All amounts are stored as integer **cents** (`Long`) to prevent floating-point r
 ### Prerequisites
 
 - **JDK 21** (matching the Gradle JVM toolchain)
-- **Android SDK** with `compileSdk = 36` (`minSdk = 24`, `targetSdk = 36`)
+- **Android SDK** with `compileSdk = 36` (`minSdk = 26`, `targetSdk = 36`)
 - **Gradle Wrapper** (included: `gradlew` for macOS/Linux, `gradlew.bat` for Windows, pinned to **Gradle 9.3.1**)
 
 ### Build Commands

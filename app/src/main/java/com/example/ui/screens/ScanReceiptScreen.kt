@@ -92,6 +92,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.util.Formatters
+import com.example.ocr.ExtractionEngine
+import com.example.ocr.NanoAvailability
 import com.example.ui.theme.RawReceiptTextStyle
 import com.example.ui.theme.TabularPriceStyle
 import com.example.ui.viewmodel.DraftReceiptItem
@@ -102,6 +104,9 @@ import java.io.File
 @Composable
 fun ScanReceiptScreen(
     uiState: ScanUiState,
+    nanoAvailability: NanoAvailability,
+    nanoDownloadBytes: Long?,
+    onDownloadNano: () -> Unit,
     onImageSelected: (Uri) -> Unit,
     onStartManualEntry: () -> Unit,
     onReturnToCapture: () -> Unit,
@@ -135,6 +140,9 @@ fun ScanReceiptScreen(
     when (uiState) {
         is ScanUiState.Capture -> {
             CaptureReceiptView(
+                nanoAvailability = nanoAvailability,
+                nanoDownloadBytes = nanoDownloadBytes,
+                onDownloadNano = onDownloadNano,
                 onPhotoCaptured = onImageSelected,
                 onChoosePhoto = launchPhotoPicker,
                 onManualEntry = onStartManualEntry,
@@ -177,6 +185,9 @@ fun ScanReceiptScreen(
 
 @Composable
 private fun CaptureReceiptView(
+    nanoAvailability: NanoAvailability,
+    nanoDownloadBytes: Long?,
+    onDownloadNano: () -> Unit,
     onPhotoCaptured: (Uri) -> Unit,
     onChoosePhoto: () -> Unit,
     onManualEntry: () -> Unit,
@@ -206,6 +217,9 @@ private fun CaptureReceiptView(
     ) {
         if (hasCameraPermission) {
             CameraXPreviewSection(
+                nanoAvailability = nanoAvailability,
+                nanoDownloadBytes = nanoDownloadBytes,
+                onDownloadNano = onDownloadNano,
                 onPhotoCaptured = onPhotoCaptured,
                 onCaptureError = { captureError = it },
                 onChoosePhoto = onChoosePhoto,
@@ -327,6 +341,9 @@ private fun CaptureReceiptView(
 
 @Composable
 private fun CameraXPreviewSection(
+    nanoAvailability: NanoAvailability,
+    nanoDownloadBytes: Long?,
+    onDownloadNano: () -> Unit,
     onPhotoCaptured: (Uri) -> Unit,
     onCaptureError: (String) -> Unit,
     onChoosePhoto: () -> Unit,
@@ -411,15 +428,40 @@ private fun CameraXPreviewSection(
                 }
             }
 
+            val statusLabel = when (nanoAvailability) {
+                NanoAvailability.AVAILABLE -> "Gemini Nano Ready"
+                NanoAvailability.DOWNLOADABLE -> "Tap to Enable Gemini Nano"
+                NanoAvailability.DOWNLOADING -> {
+                    val mb = (nanoDownloadBytes ?: 0L) / (1024 * 1024)
+                    "Downloading Nano (${mb}MB)"
+                }
+                NanoAvailability.UNAVAILABLE -> "On-Device OCR Fallback"
+            }
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                color = MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
+                border = BorderStroke(
+                    1.dp,
+                    if (nanoAvailability == NanoAvailability.AVAILABLE) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    }
+                ),
+                modifier = if (nanoAvailability == NanoAvailability.DOWNLOADABLE) {
+                    Modifier.clickable(onClick = onDownloadNano)
+                } else {
+                    Modifier
+                }
             ) {
                 Text(
-                    text = "On-Device ML Kit OCR",
+                    text = statusLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (nanoAvailability == NanoAvailability.AVAILABLE) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.secondary
+                    },
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
@@ -573,7 +615,7 @@ private fun ProcessingReceiptView(onCancel: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "ML Kit is extracting store details, items, prices, and total privately on your phone...",
+            text = "Extracting store details, items, friendly names, prices, and total privately on your device...",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -605,6 +647,7 @@ private fun ReviewReceiptView(
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showRawOcr by remember { mutableStateOf(false) }
+    val currencySymbol = remember { Formatters.currencySymbol() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -744,7 +787,7 @@ private fun ReviewReceiptView(
                                     value = draft.totalAmountInput,
                                     onValueChange = onUpdateTotalInput,
                                     label = { Text(stringResource(R.string.label_receipt_total)) },
-                                    prefix = { Text("$") },
+                                    prefix = { Text(currencySymbol) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier
@@ -778,16 +821,41 @@ private fun ReviewReceiptView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Extracted Items (${draft.items.size})",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "Assign friendly names—remembered per store on future scans",
+                                text = "Friendly names pre-filled and remembered per store",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        val engineText = when (draft.engineUsed) {
+                            ExtractionEngine.GEMINI_NANO -> "Gemini Nano"
+                            ExtractionEngine.ON_DEVICE_OCR -> "On-Device OCR"
+                            ExtractionEngine.MANUAL -> "Manual"
+                        }
+                        Surface(
+                            color = if (draft.engineUsed == ExtractionEngine.GEMINI_NANO) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text(
+                                text = engineText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (draft.engineUsed == ExtractionEngine.GEMINI_NANO) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -796,6 +864,7 @@ private fun ReviewReceiptView(
                 items(draft.items, key = { it.localId }) { item ->
                     DraftReceiptItemCard(
                         item = item,
+                        currencySymbol = currencySymbol,
                         onFriendlyNameChange = { onUpdateItemFriendlyName(item.localId, it) },
                         onRawTextChange = { onUpdateItemRawText(item.localId, it) },
                         onPriceChange = { onUpdateItemPrice(item.localId, it) },
@@ -825,7 +894,7 @@ private fun ReviewReceiptView(
                             onClick = { showRawOcr = !showRawOcr },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (showRawOcr) "Hide Raw ML Kit Text" else "View Raw ML Kit Text")
+                            Text(if (showRawOcr) "Hide Raw Extraction Output" else "View Raw Extraction Output")
                         }
                         AnimatedVisibility(visible = showRawOcr) {
                             Card(
@@ -878,6 +947,7 @@ private fun ReviewReceiptView(
 @Composable
 private fun DraftReceiptItemCard(
     item: DraftReceiptItem,
+    currencySymbol: String,
     onFriendlyNameChange: (String) -> Unit,
     onRawTextChange: (String) -> Unit,
     onPriceChange: (String) -> Unit,
@@ -890,7 +960,11 @@ private fun DraftReceiptItemCard(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (item.isAutoMatched) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+            color = when {
+                item.isAutoMatched -> MaterialTheme.colorScheme.secondary
+                item.isAiSuggested -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                else -> MaterialTheme.colorScheme.outline
+            }
         ),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
@@ -905,7 +979,7 @@ private fun DraftReceiptItemCard(
             ) {
                 if (item.rawText.isNotBlank()) {
                     Text(
-                        text = "OCR: ${item.rawText}",
+                        text = "Receipt: ${item.rawText}",
                         style = RawReceiptTextStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
@@ -919,9 +993,13 @@ private fun DraftReceiptItemCard(
                     )
                 }
 
-                if (item.isAutoMatched) {
+                if (item.isAutoMatched || item.isAiSuggested) {
                     Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = if (item.isAutoMatched) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.padding(horizontal = 6.dp)
                     ) {
@@ -932,14 +1010,25 @@ private fun DraftReceiptItemCard(
                             Icon(
                                 imageVector = Icons.Filled.AutoAwesome,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
+                                tint = if (item.isAutoMatched) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = stringResource(R.string.badge_auto_matched),
+                                text = stringResource(
+                                    if (item.isAutoMatched) R.string.badge_auto_matched
+                                    else R.string.badge_nano_inferred
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = if (item.isAutoMatched) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                }
                             )
                         }
                     }
@@ -976,7 +1065,7 @@ private fun DraftReceiptItemCard(
                     value = item.priceInput,
                     onValueChange = onPriceChange,
                     label = { Text(stringResource(R.string.label_price)) },
-                    prefix = { Text("$") },
+                    prefix = { Text(currencySymbol) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TabularPriceStyle.copy(fontSize = 15.sp),

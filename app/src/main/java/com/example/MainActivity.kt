@@ -296,8 +296,13 @@ fun ReceiptLedgerApp() {
 
                     composable<ScanReceiptRoute> {
                         val scanUiState by scanReceiptViewModel.uiState.collectAsStateWithLifecycle()
+                        val nanoAvailability by scanReceiptViewModel.nanoAvailability.collectAsStateWithLifecycle()
+                        val nanoDownloadBytes by scanReceiptViewModel.nanoDownloadBytes.collectAsStateWithLifecycle()
                         ScanReceiptScreen(
                             uiState = scanUiState,
+                            nanoAvailability = nanoAvailability,
+                            nanoDownloadBytes = nanoDownloadBytes,
+                            onDownloadNano = scanReceiptViewModel::downloadNanoModel,
                             onImageSelected = scanReceiptViewModel::processImageUri,
                             onStartManualEntry = scanReceiptViewModel::startManualEntry,
                             onReturnToCapture = scanReceiptViewModel::returnToCapture,

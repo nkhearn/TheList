@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.util.Currency
 import java.util.Date
 import java.util.Locale
 
@@ -34,8 +35,19 @@ object Normalization {
 }
 
 object Formatters {
-    fun formatCents(cents: Long): String {
-        val formatter = NumberFormat.getCurrencyInstance(Locale.getDefault())
+    fun currencySymbol(locale: Locale = Locale.getDefault()): String {
+        return runCatching {
+            val currency = Currency.getInstance(locale)
+            currency.getSymbol(locale)
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: runCatching {
+                NumberFormat.getCurrencyInstance(locale).currency?.getSymbol(locale)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: "$"
+    }
+
+    fun formatCents(cents: Long, locale: Locale = Locale.getDefault()): String {
+        val formatter = NumberFormat.getCurrencyInstance(locale)
         return formatter.format(cents / 100.0)
     }
 
@@ -43,14 +55,26 @@ object Formatters {
         return String.format(Locale.US, "%.2f", cents / 100.0)
     }
 
-    fun parsePriceToCents(input: String): Long? {
-        val cleaned = input.trim()
+    fun parsePriceToCents(input: String, locale: Locale = Locale.getDefault()): Long? {
+        val symbol = currencySymbol(locale)
+        var cleaned = input.trim()
+            .replace(symbol, "")
             .replace("$", "")
             .replace("£", "")
             .replace("€", "")
-            .replace(",", "")
+            .replace("¥", "")
+            .replace(Regex("\\s+"), "")
             .trim()
+
         if (cleaned.isEmpty()) return null
+
+        // Handle comma as decimal separator when no period is present (e.g. "4,50")
+        cleaned = if (!cleaned.contains('.') && Regex("""^\d+,\d{1,2}$""").matches(cleaned)) {
+            cleaned.replace(',', '.')
+        } else {
+            cleaned.replace(",", "")
+        }
+
         return try {
             val decimal = BigDecimal(cleaned)
             if (decimal < BigDecimal.ZERO) return null
@@ -74,7 +98,7 @@ object Formatters {
 
     fun parseDateInput(input: String): Long? {
         val trimmed = input.trim()
-        val formats = listOf("yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy", "MMM d, yyyy")
+        val formats = listOf("yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "MMM d, yyyy")
         for (pattern in formats) {
             try {
                 val sdf = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }

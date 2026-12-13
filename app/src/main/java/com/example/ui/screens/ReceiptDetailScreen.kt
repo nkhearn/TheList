@@ -375,11 +375,12 @@ private fun EditReceiptItemDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val currencySymbol = remember { Formatters.currencySymbol() }
                 OutlinedTextField(
                     value = priceInput,
                     onValueChange = { priceInput = it },
                     label = { Text(stringResource(R.string.label_price)) },
-                    prefix = { Text("$") },
+                    prefix = { Text(currencySymbol) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -445,11 +446,12 @@ private fun EditReceiptMetadataDialog(
                         .fillMaxWidth()
                         .clickable { showDatePicker = true }
                 )
+                val currencySymbol = remember { Formatters.currencySymbol() }
                 OutlinedTextField(
                     value = totalInput,
                     onValueChange = { totalInput = it },
                     label = { Text(stringResource(R.string.label_receipt_total)) },
-                    prefix = { Text("$") },
+                    prefix = { Text(currencySymbol) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -526,11 +528,12 @@ private fun AddReceiptItemDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val currencySymbol = remember { Formatters.currencySymbol() }
                 OutlinedTextField(
                     value = priceInput,
                     onValueChange = { priceInput = it },
                     label = { Text(stringResource(R.string.label_price)) },
-                    prefix = { Text("$") },
+                    prefix = { Text(currencySymbol) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()

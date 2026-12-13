@@ -7,7 +7,10 @@ import com.example.data.repository.DraftReceiptItemInput
 import com.example.data.repository.ReceiptRepository
 import com.example.data.util.Formatters
 import com.example.data.util.Normalization
-import com.example.ocr.MlKitReceiptScanner
+import com.example.ocr.ExtractionEngine
+import com.example.ocr.GeminiNanoReceiptExtractor
+import com.example.ocr.NanoAvailability
+import com.google.mlkit.genai.common.DownloadStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +22,7 @@ data class DraftReceiptItem(
     val friendlyName: String,
     val priceInput: String,
     val isAutoMatched: Boolean = false,
+    val isAiSuggested: Boolean = false,
     val manuallyRenamed: Boolean = false
 )
 
@@ -28,6 +32,7 @@ data class ReceiptDraft(
     val totalAmountInput: String = "0.00",
     val items: List<DraftReceiptItem> = emptyList(),
     val rawOcrText: String = "",
+    val engineUsed: ExtractionEngine = ExtractionEngine.ON_DEVICE_OCR,
     val isSaving: Boolean = false,
     val validationError: String? = null
 ) {
@@ -44,13 +49,54 @@ sealed interface ScanUiState {
 
 class ScanReceiptViewModel(
     private val repository: ReceiptRepository,
-    private val scanner: MlKitReceiptScanner
+    private val scanner: GeminiNanoReceiptExtractor
 ) : ViewModel() {
 
     private var nextLocalId = 1L
 
     private val _uiState = MutableStateFlow<ScanUiState>(ScanUiState.Capture)
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
+
+    private val _nanoAvailability = MutableStateFlow(NanoAvailability.UNAVAILABLE)
+    val nanoAvailability: StateFlow<NanoAvailability> = _nanoAvailability.asStateFlow()
+
+    private val _nanoDownloadBytes = MutableStateFlow<Long?>(null)
+    val nanoDownloadBytes: StateFlow<Long?> = _nanoDownloadBytes.asStateFlow()
+
+    init {
+        refreshNanoAvailability()
+    }
+
+    fun refreshNanoAvailability() {
+        viewModelScope.launch {
+            _nanoAvailability.value = scanner.checkAvailability()
+        }
+    }
+
+    fun downloadNanoModel() {
+        viewModelScope.launch {
+            try {
+                _nanoAvailability.value = NanoAvailability.DOWNLOADING
+                scanner.downloadModel().collect { status ->
+                    when (status) {
+                        is DownloadStatus.DownloadStarted -> _nanoDownloadBytes.value = 0L
+                        is DownloadStatus.DownloadProgress -> _nanoDownloadBytes.value = status.totalBytesDownloaded
+                        is DownloadStatus.DownloadCompleted -> {
+                            _nanoDownloadBytes.value = null
+                            _nanoAvailability.value = NanoAvailability.AVAILABLE
+                        }
+                        is DownloadStatus.DownloadFailed -> {
+                            _nanoDownloadBytes.value = null
+                            _nanoAvailability.value = scanner.checkAvailability()
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                _nanoDownloadBytes.value = null
+                _nanoAvailability.value = scanner.checkAvailability()
+            }
+        }
+    }
 
     fun processImageUri(uri: Uri) {
         viewModelScope.launch {
@@ -60,14 +106,19 @@ class ScanReceiptViewModel(
                 val aliases = repository.getAliasesForStore(parsed.storeName)
                 val draftItems = parsed.items.map { line ->
                     val normalizedRaw = Normalization.normalizeRawItemText(line.rawText)
-                    val matchedFriendly = aliases[normalizedRaw]
+                    val savedAlias = aliases[normalizedRaw]
+                    val aiSuggested = line.inferredFriendlyName
+                        ?.takeIf { it.isNotBlank() && !it.equals(line.rawText, ignoreCase = true) }
+
+                    val resolvedFriendly = savedAlias ?: aiSuggested ?: line.rawText
                     DraftReceiptItem(
                         localId = nextLocalId++,
                         rawText = line.rawText,
-                        friendlyName = matchedFriendly ?: line.rawText,
+                        friendlyName = resolvedFriendly,
                         priceInput = Formatters.formatDecimalCents(line.priceCents),
-                        isAutoMatched = matchedFriendly != null,
-                        manuallyRenamed = matchedFriendly != null
+                        isAutoMatched = savedAlias != null,
+                        isAiSuggested = savedAlias == null && aiSuggested != null,
+                        manuallyRenamed = savedAlias != null
                     )
                 }
                 _uiState.value = ScanUiState.Review(
@@ -76,7 +127,8 @@ class ScanReceiptViewModel(
                         purchaseDateMillis = parsed.purchaseDateMillis,
                         totalAmountInput = Formatters.formatDecimalCents(parsed.totalAmountCents),
                         items = draftItems,
-                        rawOcrText = parsed.rawOcrText
+                        rawOcrText = parsed.rawOcrText,
+                        engineUsed = parsed.engineUsed
                     )
                 )
             } catch (e: Exception) {
@@ -93,6 +145,7 @@ class ScanReceiptViewModel(
                 storeName = "",
                 purchaseDateMillis = System.currentTimeMillis(),
                 totalAmountInput = "0.00",
+                engineUsed = ExtractionEngine.MANUAL,
                 items = listOf(
                     DraftReceiptItem(
                         localId = nextLocalId++,
@@ -122,9 +175,13 @@ class ScanReceiptViewModel(
                 if (!item.manuallyRenamed && item.rawText.isNotBlank()) {
                     val matched = aliases[Normalization.normalizeRawItemText(item.rawText)]
                     if (matched != null) {
-                        item.copy(friendlyName = matched, isAutoMatched = true)
+                        item.copy(
+                            friendlyName = matched,
+                            isAutoMatched = true,
+                            isAiSuggested = false
+                        )
                     } else {
-                        item.copy(friendlyName = item.rawText, isAutoMatched = false)
+                        item
                     }
                 } else {
                     item
@@ -166,7 +223,8 @@ class ScanReceiptViewModel(
                 item.copy(
                     friendlyName = friendlyName,
                     manuallyRenamed = true,
-                    isAutoMatched = false
+                    isAutoMatched = false,
+                    isAiSuggested = false
                 )
             } else {
                 item
@@ -264,5 +322,10 @@ class ScanReceiptViewModel(
             _uiState.value = ScanUiState.Capture
             onSaved(receiptId)
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        scanner.close()
     }
 }
